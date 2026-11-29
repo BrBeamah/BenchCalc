@@ -4,6 +4,10 @@ export interface UnitDef {
   name: string
   /** Multiply value in this unit by `toBase` to get the converter's SI base unit. */
   toBase: number
+  /** Optional affine conversion to base unit (used for Temperature). */
+  toBaseFn?: (value: number) => number
+  /** Optional affine conversion from base unit (used for Temperature). */
+  fromBaseFn?: (baseValue: number) => number
   /** Optional short badge or reference note (e.g. "US", "std T,P"). */
   note?: string
 }
@@ -29,5 +33,6 @@ export interface ConverterDef {
 
 export function convertUnit(value: number, from: UnitDef, to: UnitDef): number {
   if (from.id === to.id) return value
-  return (value * from.toBase) / to.toBase
+  const base = from.toBaseFn ? from.toBaseFn(value) : value * from.toBase
+  return to.fromBaseFn ? to.fromBaseFn(base) : base / to.toBase
 }

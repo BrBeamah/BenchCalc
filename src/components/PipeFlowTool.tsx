@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { evaluateExpression } from '../math/evaluator'
 import { formatNumber, type FormatConfig, type FormatMode } from '../math/format'
+import { useSessionState } from '../state/useSessionState'
 import {
   computePipeFlow,
   FLUID_PRESETS,
   type PipeDiameterUnit,
   type PipeFlowUnit,
 } from '../tools/custom/pipeFlow'
+import { copyTextToClipboard } from '../utils/clipboard'
+import { CopyButton, PasteButton } from './ClipboardControls'
 import { FormatBar } from './FormatBar'
 
 interface PipeFlowToolProps {
@@ -14,6 +17,7 @@ interface PipeFlowToolProps {
   showFormatBar: boolean
   onModeChange: (mode: FormatMode) => void
   onPrecisionChange: (precision: number) => void
+  onNotify: (msg: string) => void
 }
 
 export function PipeFlowTool({
@@ -21,14 +25,15 @@ export function PipeFlowTool({
   showFormatBar,
   onModeChange,
   onPrecisionChange,
+  onNotify,
 }: PipeFlowToolProps) {
-  const [flowRaw, setFlowRaw] = useState('10')
-  const [flowUnit, setFlowUnit] = useState<PipeFlowUnit>('L_min')
-  const [diamRaw, setDiamRaw] = useState('10')
-  const [diamUnit, setDiamUnit] = useState<PipeDiameterUnit>('mm')
-  const [fluidId, setFluidId] = useState('water-20c')
-  const [customDensity, setCustomDensity] = useState('1000')
-  const [customViscCp, setCustomViscCp] = useState('1.0')
+  const [flowRaw, setFlowRaw] = useSessionState('pipe-flow:flowRaw', '10')
+  const [flowUnit, setFlowUnit] = useSessionState<PipeFlowUnit>('pipe-flow:flowUnit', 'L_min')
+  const [diamRaw, setDiamRaw] = useSessionState('pipe-flow:diamRaw', '10')
+  const [diamUnit, setDiamUnit] = useSessionState<PipeDiameterUnit>('pipe-flow:diamUnit', 'mm')
+  const [fluidId, setFluidId] = useSessionState('pipe-flow:fluidId', 'water-20c')
+  const [customDensity, setCustomDensity] = useSessionState('pipe-flow:customDensity', '1000')
+  const [customViscCp, setCustomViscCp] = useSessionState('pipe-flow:customViscCp', '1.0')
 
   const preset = FLUID_PRESETS.find((f) => f.id === fluidId) ?? FLUID_PRESETS[0]
 
@@ -58,6 +63,10 @@ export function PipeFlowTool({
     })
   }, [flowRaw, flowUnit, diamRaw, diamUnit, fluidId, preset, customDensity, customViscCp])
 
+  const copyTile = (val: string, label: string) => {
+    void copyTextToClipboard(val, onNotify, label)
+  }
+
   return (
     <main className="page-body">
       {showFormatBar && (
@@ -75,13 +84,16 @@ export function PipeFlowTool({
             <span className="mono" style={{ color: 'var(--text-muted)' }}>inline math ok</span>
           </label>
           <div className="field-row">
-            <input
-              id="pipe-flow-input"
-              type="text"
-              className="field-input"
-              value={flowRaw}
-              onChange={(e) => setFlowRaw(e.target.value)}
-            />
+            <div className="input-with-paste">
+              <input
+                id="pipe-flow-input"
+                type="text"
+                className="field-input"
+                value={flowRaw}
+                onChange={(e) => setFlowRaw(e.target.value)}
+              />
+              <PasteButton onPaste={setFlowRaw} onNotify={onNotify} ariaLabel="Paste volumetric flow rate" />
+            </div>
             <select
               className="field-select mono"
               aria-label="Flow rate unit"
@@ -103,13 +115,16 @@ export function PipeFlowTool({
             <span className="mono" style={{ color: 'var(--text-muted)' }}>e.g. 0.5 - 2*0.035</span>
           </label>
           <div className="field-row">
-            <input
-              id="pipe-id-input"
-              type="text"
-              className="field-input"
-              value={diamRaw}
-              onChange={(e) => setDiamRaw(e.target.value)}
-            />
+            <div className="input-with-paste">
+              <input
+                id="pipe-id-input"
+                type="text"
+                className="field-input"
+                value={diamRaw}
+                onChange={(e) => setDiamRaw(e.target.value)}
+              />
+              <PasteButton onPaste={setDiamRaw} onNotify={onNotify} ariaLabel="Paste pipe inner diameter" />
+            </div>
             <select
               className="field-select mono"
               aria-label="Diameter unit"
@@ -147,23 +162,29 @@ export function PipeFlowTool({
           <div className="field-row">
             <div className="field-group" style={{ flex: 1 }}>
               <label className="field-label" htmlFor="custom-rho">Density (kg/m³)</label>
-              <input
-                id="custom-rho"
-                type="text"
-                className="field-input"
-                value={customDensity}
-                onChange={(e) => setCustomDensity(e.target.value)}
-              />
+              <div className="input-with-paste">
+                <input
+                  id="custom-rho"
+                  type="text"
+                  className="field-input"
+                  value={customDensity}
+                  onChange={(e) => setCustomDensity(e.target.value)}
+                />
+                <PasteButton onPaste={setCustomDensity} onNotify={onNotify} ariaLabel="Paste density" />
+              </div>
             </div>
             <div className="field-group" style={{ flex: 1 }}>
               <label className="field-label" htmlFor="custom-mu">Viscosity (cP)</label>
-              <input
-                id="custom-mu"
-                type="text"
-                className="field-input"
-                value={customViscCp}
-                onChange={(e) => setCustomViscCp(e.target.value)}
-              />
+              <div className="input-with-paste">
+                <input
+                  id="custom-mu"
+                  type="text"
+                  className="field-input"
+                  value={customViscCp}
+                  onChange={(e) => setCustomViscCp(e.target.value)}
+                />
+                <PasteButton onPaste={setCustomViscCp} onNotify={onNotify} ariaLabel="Paste viscosity" />
+              </div>
             </div>
           </div>
         )}
@@ -171,39 +192,65 @@ export function PipeFlowTool({
 
       {result ? (
         <section className="metrics-grid">
-          <div className="metric-tile">
-            <span className="metric-label">Velocity</span>
-            <span className="metric-value">{formatNumber(result.velocityMS, formatConfig)} m/s</span>
-            <span className="metric-sub">{formatNumber(result.velocityFtS, formatConfig)} ft/s</span>
-          </div>
+          {(() => {
+            const velMs = formatNumber(result.velocityMS, formatConfig)
+            const reVal = formatNumber(result.reynolds, formatConfig)
+            const massKgHr = formatNumber(result.massFlowKgHr, formatConfig)
+            const dynKPa = formatNumber(result.dynamicPressurePa / 1000, formatConfig)
+            const areaMm2 = formatNumber(result.areaMm2, formatConfig)
+            return (
+              <>
+                <div className="metric-tile copyable" onClick={() => copyTile(velMs, `${velMs} m/s`)}>
+                  <div className="metric-tile-head">
+                    <span className="metric-label">Velocity</span>
+                    <CopyButton value={velMs} label={`${velMs} m/s`} onNotify={onNotify} />
+                  </div>
+                  <span className="metric-value">{velMs} m/s</span>
+                  <span className="metric-sub">{formatNumber(result.velocityFtS, formatConfig)} ft/s</span>
+                </div>
 
-          <div className="metric-tile">
-            <span className="metric-label">Reynolds Number</span>
-            <span className="metric-value">{formatNumber(result.reynolds, formatConfig)}</span>
-            <span className={`regime-badge ${result.regime.toLowerCase()}`}>
-              {result.regime}
-            </span>
-          </div>
+                <div className="metric-tile copyable" onClick={() => copyTile(reVal, `Re ${reVal}`)}>
+                  <div className="metric-tile-head">
+                    <span className="metric-label">Reynolds Number</span>
+                    <CopyButton value={reVal} label={`Re ${reVal}`} onNotify={onNotify} />
+                  </div>
+                  <span className="metric-value">{reVal}</span>
+                  <span className={`regime-badge ${result.regime.toLowerCase()}`}>
+                    {result.regime}
+                  </span>
+                </div>
 
-          <div className="metric-tile">
-            <span className="metric-label">Mass Flow</span>
-            <span className="metric-value">{formatNumber(result.massFlowKgHr, formatConfig)} kg/hr</span>
-            <span className="metric-sub">{formatNumber(result.massFlowLbHr, formatConfig)} lb/hr</span>
-          </div>
+                <div className="metric-tile copyable" onClick={() => copyTile(massKgHr, `${massKgHr} kg/hr`)}>
+                  <div className="metric-tile-head">
+                    <span className="metric-label">Mass Flow</span>
+                    <CopyButton value={massKgHr} label={`${massKgHr} kg/hr`} onNotify={onNotify} />
+                  </div>
+                  <span className="metric-value">{massKgHr} kg/hr</span>
+                  <span className="metric-sub">{formatNumber(result.massFlowLbHr, formatConfig)} lb/hr</span>
+                </div>
 
-          <div className="metric-tile">
-            <span className="metric-label">Dynamic Pressure</span>
-            <span className="metric-value">{formatNumber(result.dynamicPressurePa / 1000, formatConfig)} kPa</span>
-            <span className="metric-sub">{formatNumber(result.dynamicPressurePsi, formatConfig)} psi</span>
-          </div>
+                <div className="metric-tile copyable" onClick={() => copyTile(dynKPa, `${dynKPa} kPa`)}>
+                  <div className="metric-tile-head">
+                    <span className="metric-label">Dynamic Pressure</span>
+                    <CopyButton value={dynKPa} label={`${dynKPa} kPa`} onNotify={onNotify} />
+                  </div>
+                  <span className="metric-value">{dynKPa} kPa</span>
+                  <span className="metric-sub">{formatNumber(result.dynamicPressurePsi, formatConfig)} psi</span>
+                </div>
 
-          <div className="metric-tile wide">
-            <span className="metric-label">Cross-Sectional Flow Area</span>
-            <span className="metric-value">
-              {formatNumber(result.areaMm2, formatConfig)} mm²{' '}
-              <span className="metric-sub">/ {formatNumber(result.areaIn2, formatConfig)} in²</span>
-            </span>
-          </div>
+                <div className="metric-tile wide copyable" onClick={() => copyTile(areaMm2, `${areaMm2} mm²`)}>
+                  <div className="metric-tile-head">
+                    <span className="metric-label">Cross-Sectional Flow Area</span>
+                    <CopyButton value={areaMm2} label={`${areaMm2} mm²`} onNotify={onNotify} />
+                  </div>
+                  <span className="metric-value">
+                    {areaMm2} mm²{' '}
+                    <span className="metric-sub">/ {formatNumber(result.areaIn2, formatConfig)} in²</span>
+                  </span>
+                </div>
+              </>
+            )
+          })()}
         </section>
       ) : (
         <div className="panel" style={{ color: 'var(--text-muted)', textAlign: 'center', fontSize: '0.88rem' }}>

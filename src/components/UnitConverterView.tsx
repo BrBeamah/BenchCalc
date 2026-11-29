@@ -1,8 +1,11 @@
 import { ArrowUpDown, Star } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { convertUnit, type ConverterDef, type UnitDef } from '../converters/types'
 import { evaluateExpression } from '../math/evaluator'
 import { formatNumber, toNearestFraction, type FormatConfig, type FormatMode } from '../math/format'
+import { useSessionState } from '../state/useSessionState'
+import { copyTextToClipboard } from '../utils/clipboard'
+import { CopyButton, PasteButton } from './ClipboardControls'
 import { FormatBar } from './FormatBar'
 
 interface UnitConverterViewProps {
@@ -28,15 +31,21 @@ export function UnitConverterView({
   onPrecisionChange,
   onNotify,
 }: UnitConverterViewProps) {
-  const [rawInput, setRawInput] = useState('1')
-  const [inputUnitId, setInputUnitId] = useState(converter.defaultInputUnitId)
+  const [rawInput, setRawInput] = useSessionState(`converter:${converter.id}:rawInput`, '1')
+  const [inputUnitId, setInputUnitId] = useSessionState(
+    `converter:${converter.id}:inputUnitId`,
+    converter.defaultInputUnitId,
+  )
 
   const fallbackTargetId = useMemo(() => {
     const other = converter.units.find((u) => u.id !== converter.defaultInputUnitId)
     return other ? other.id : converter.defaultInputUnitId
   }, [converter])
 
-  const [targetUnitId, setTargetUnitId] = useState(fallbackTargetId)
+  const [targetUnitId, setTargetUnitId] = useSessionState(
+    `converter:${converter.id}:targetUnitId`,
+    fallbackTargetId,
+  )
 
   const inputUnit = useMemo(
     () => converter.units.find((u) => u.id === inputUnitId) ?? converter.units[0],
@@ -87,18 +96,16 @@ export function UnitConverterView({
 
   const handleQuickOffset = (deltaBase: number) => {
     if (!evalResult.ok) return
-    const currentBase = evalResult.value * inputUnit.toBase
-    const nextVal = (currentBase + deltaBase) / inputUnit.toBase
+    const currentBase = inputUnit.toBaseFn
+      ? inputUnit.toBaseFn(evalResult.value)
+      : evalResult.value * inputUnit.toBase
+    const nextBase = currentBase + deltaBase
+    const nextVal = inputUnit.fromBaseFn ? inputUnit.fromBaseFn(nextBase) : nextBase / inputUnit.toBase
     setRawInput(formatNumber(nextVal, { mode: 'auto', precision: 6 }))
   }
 
-  const handleCopy = async (formatted: string, symbol: string) => {
-    try {
-      await navigator.clipboard.writeText(`${formatted} ${symbol}`)
-      onNotify(`Copied ${formatted} ${symbol}`)
-    } catch {
-      onNotify(`${formatted} ${symbol}`)
-    }
+  const handleCopy = (formatted: string, symbol: string) => {
+    void copyTextToClipboard(formatted, onNotify, `${formatted} (${symbol})`)
   }
 
   const appendOp = (op: string) => {
@@ -155,6 +162,14 @@ export function UnitConverterView({
               </span>
             )}
           </button>
+          {Number.isFinite(numericVal) && (
+            <CopyButton
+              value={formatted}
+              label={`${formatted} (${unit.symbol})`}
+              onNotify={onNotify}
+              ariaLabel={`Copy ${unit.symbol} value`}
+            />
+          )}
           <button
             type="button"
             className={`row-action-btn ${isTarget ? 'active' : ''}`}
@@ -182,18 +197,25 @@ export function UnitConverterView({
       {/* Input Panel */}
       <section className="panel" aria-label={`${converter.name} input`}>
         <div className="converter-input-row">
-          <input
-            id={`converter-input-${converter.id}`}
-            type="text"
-            inputMode="text"
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            className="expr-input"
-            value={rawInput}
-            placeholder="0 or 3/8 or 12.5*4"
-            onChange={(e) => setRawInput(e.target.value)}
-          />
+          <div className="input-with-paste expr-paste-wrap">
+            <input
+              id={`converter-input-${converter.id}`}
+              type="text"
+              inputMode="text"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              className="expr-input"
+              value={rawInput}
+              placeholder="0 or 3/8 or 12.5*4"
+              onChange={(e) => setRawInput(e.target.value)}
+            />
+            <PasteButton
+              onPaste={setRawInput}
+              onNotify={onNotify}
+              ariaLabel={`Paste into ${converter.name} input`}
+            />
+          </div>
           <select
             id={`converter-unit-${converter.id}`}
             className="unit-select"
@@ -227,8 +249,20 @@ export function UnitConverterView({
         <div className="eval-meta-row">
           {evalResult.ok ? (
             evalResult.isExpression ? (
-              <span className="eval-preview">
-                = {formatNumber(evalResult.value, formatConfig)} {inputUnit.symbol}
+              <span className="eval-preview-group">
+                <button
+                  type="button"
+                  className="eval-preview-btn"
+                  onClick={() => handleCopy(formatNumber(evalResult.value, formatConfig), inputUnit.symbol)}
+                >
+                  = {formatNumber(evalResult.value, formatConfig)} {inputUnit.symbol}
+                </button>
+                <CopyButton
+                  value={formatNumber(evalResult.value, formatConfig)}
+                  label={`${formatNumber(evalResult.value, formatConfig)} (${inputUnit.symbol})`}
+                  onNotify={onNotify}
+                  ariaLabel="Copy evaluated expression"
+                />
               </span>
             ) : (
               <span className="target-indicator">

@@ -1,8 +1,11 @@
 import { Delete, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { evaluateExpression } from '../math/evaluator'
 import { formatNumber, type FormatConfig, type FormatMode } from '../math/format'
 import type { CalcHistoryItem } from '../state/useAppState'
+import { useSessionState } from '../state/useSessionState'
+import { copyTextToClipboard } from '../utils/clipboard'
+import { CopyButton, PasteButton } from './ClipboardControls'
 import { FormatBar } from './FormatBar'
 
 interface CalculatorViewProps {
@@ -33,8 +36,8 @@ export function CalculatorView({
   onPrecisionChange,
   onNotify,
 }: CalculatorViewProps) {
-  const [expr, setExpr] = useState('')
-  const [showSci, setShowSci] = useState(true)
+  const [expr, setExpr] = useSessionState('calc:expr', '')
+  const [showSci, setShowSci] = useSessionState('calc:showSci', true)
 
   const lastAns = history.length > 0 ? history[0].value : undefined
 
@@ -62,14 +65,9 @@ export function CalculatorView({
     }
   }
 
-  const handleCopyResult = async (val: number) => {
+  const handleCopyResult = (val: number) => {
     const formatted = formatNumber(val, formatConfig)
-    try {
-      await navigator.clipboard.writeText(formatted)
-      onNotify(`Copied ${formatted}`)
-    } catch {
-      onNotify(formatted)
-    }
+    void copyTextToClipboard(formatted, onNotify)
   }
 
   return (
@@ -116,53 +114,75 @@ export function CalculatorView({
               Try <span className="mono">10k * 4.7u</span>, <span className="mono">sqrt(3^2 + 4^2)</span>, or <span className="mono">3/8 + 1/16</span>
             </div>
           ) : (
-            history.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="tape-item"
-                onClick={() => insert(formatNumber(item.value, { mode: 'auto', precision: 8 }))}
-              >
-                <span className="tape-expr">{item.expr}</span>
-                <span className="tape-val">= {formatNumber(item.value, formatConfig)}</span>
-              </button>
-            ))
+            history.map((item) => {
+              const formattedVal = formatNumber(item.value, formatConfig)
+              return (
+                <div key={item.id} className="tape-row">
+                  <button
+                    type="button"
+                    className="tape-item"
+                    onClick={() => insert(formatNumber(item.value, { mode: 'auto', precision: 8 }))}
+                  >
+                    <span className="tape-expr">{item.expr}</span>
+                    <span className="tape-val">= {formattedVal}</span>
+                  </button>
+                  <CopyButton
+                    value={formattedVal}
+                    onNotify={onNotify}
+                    ariaLabel={`Copy ${formattedVal}`}
+                  />
+                </div>
+              )
+            })
           )}
         </div>
       </section>
 
       {/* Expression Input + Live Preview */}
       <section className="panel" style={{ padding: 12 }}>
-        <input
-          id="calc-expr-input"
-          type="text"
-          inputMode="text"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          className="expr-input"
-          style={{ width: '100%' }}
-          placeholder="0"
-          value={expr}
-          onChange={(e) => setExpr(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              handleEvaluate()
-            }
-          }}
-        />
+        <div className="input-with-paste expr-paste-wrap">
+          <input
+            id="calc-expr-input"
+            type="text"
+            inputMode="text"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            className="expr-input"
+            style={{ width: '100%' }}
+            placeholder="0"
+            value={expr}
+            onChange={(e) => setExpr(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                handleEvaluate()
+              }
+            }}
+          />
+          <PasteButton
+            onPaste={(txt) => setExpr((prev) => (prev ? `${prev}${txt}` : txt))}
+            onNotify={onNotify}
+            ariaLabel="Paste into calculator"
+          />
+        </div>
         <div className="eval-meta-row">
           {liveEval ? (
             liveEval.ok ? (
-              <button
-                type="button"
-                className="eval-preview"
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                onClick={() => handleCopyResult(liveEval.value)}
-              >
-                = {formatNumber(liveEval.value, formatConfig)}
-              </button>
+              <span className="eval-preview-group">
+                <button
+                  type="button"
+                  className="eval-preview-btn"
+                  onClick={() => handleCopyResult(liveEval.value)}
+                >
+                  = {formatNumber(liveEval.value, formatConfig)}
+                </button>
+                <CopyButton
+                  value={formatNumber(liveEval.value, formatConfig)}
+                  onNotify={onNotify}
+                  ariaLabel="Copy live result"
+                />
+              </span>
             ) : (
               <span className="eval-error">{liveEval.error}</span>
             )

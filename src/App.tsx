@@ -1,17 +1,36 @@
 import { ArrowLeft, Moon, Pin, SlidersHorizontal, Sun } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalculatorView } from './components/CalculatorView'
 import { Dashboard } from './components/Dashboard'
+import { GasFlowTool } from './components/GasFlowTool'
+import { OhmsLawTool } from './components/OhmsLawTool'
+import { OrificeFlowTool } from './components/OrificeFlowTool'
 import { PipeFlowTool } from './components/PipeFlowTool'
+import { PurgeTimeTool } from './components/PurgeTimeTool'
 import { TapDrillTool } from './components/TapDrillTool'
+import { ThermalExpansionTool } from './components/ThermalExpansionTool'
+import { ThermalPowerTool } from './components/ThermalPowerTool'
 import { UnitConverterView } from './components/UnitConverterView'
 import { CONVERTER_MAP } from './converters/definitions'
 import { useAppState } from './state/useAppState'
 import { TOOL_MAP } from './tools/registry'
 
+function getToolIdFromHash(): string | null {
+  const hash = window.location.hash
+  if (!hash.startsWith('#tool=')) return null
+  const id = decodeURIComponent(hash.slice('#tool='.length))
+  return TOOL_MAP[id] ? id : null
+}
+
+interface NavHistoryState {
+  toolId: string | null
+  depth: number
+}
+
 export function App() {
   const appState = useAppState()
-  const [activeToolId, setActiveToolId] = useState<string | null>(null)
+  const [activeToolId, setActiveToolId] = useState<string | null>(() => getToolIdFromHash())
+  const historyDepthRef = useRef(0)
   const [showFormatBar, setShowFormatBar] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -25,14 +44,64 @@ export function App() {
     return () => window.clearTimeout(timer)
   }, [toast])
 
+  useEffect(() => {
+    const initialToolId = getToolIdFromHash()
+    const currentState = window.history.state as NavHistoryState | null
+    if (!currentState || typeof currentState.depth !== 'number') {
+      window.history.replaceState({ toolId: initialToolId, depth: 0 } satisfies NavHistoryState, '')
+      historyDepthRef.current = 0
+    } else {
+      historyDepthRef.current = currentState.depth
+    }
+
+    const handlePopState = (event: PopStateEvent) => {
+      const state = event.state as NavHistoryState | null
+      const nextToolId =
+        state && 'toolId' in state
+          ? state.toolId && TOOL_MAP[state.toolId]
+            ? state.toolId
+            : null
+          : getToolIdFromHash()
+      historyDepthRef.current = typeof state?.depth === 'number' ? state.depth : 0
+      setActiveToolId(nextToolId)
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
   const openTool = useCallback(
     (toolId: string) => {
       appState.recordToolVisit(toolId)
+      if (toolId !== activeToolId) {
+        const nextDepth = historyDepthRef.current + 1
+        historyDepthRef.current = nextDepth
+        window.history.pushState(
+          { toolId, depth: nextDepth } satisfies NavHistoryState,
+          '',
+          `#tool=${encodeURIComponent(toolId)}`,
+        )
+      }
       setActiveToolId(toolId)
       window.scrollTo({ top: 0, behavior: 'instant' })
     },
-    [appState],
+    [activeToolId, appState],
   )
+
+  const goBack = useCallback(() => {
+    if (historyDepthRef.current > 0) {
+      window.history.back()
+    } else {
+      window.history.replaceState(
+        { toolId: null, depth: 0 } satisfies NavHistoryState,
+        '',
+        window.location.pathname + window.location.search,
+      )
+      setActiveToolId(null)
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
+  }, [])
 
   const activeTool = activeToolId ? TOOL_MAP[activeToolId] : null
   const isPinned = activeToolId ? appState.pinnedToolIds.includes(activeToolId) : false
@@ -48,7 +117,7 @@ export function App() {
                 type="button"
                 className="icon-btn"
                 aria-label="Back to dashboard"
-                onClick={() => setActiveToolId(null)}
+                onClick={goBack}
               >
                 <ArrowLeft size={19} />
               </button>
@@ -142,6 +211,67 @@ export function App() {
           showFormatBar={showFormatBar}
           onModeChange={appState.setFormatMode}
           onPrecisionChange={appState.setFormatPrecision}
+          onNotify={notify}
+        />
+      )}
+
+      {activeTool?.id === 'gas-flow' && (
+        <GasFlowTool
+          formatConfig={appState.formatConfig}
+          showFormatBar={showFormatBar}
+          onModeChange={appState.setFormatMode}
+          onPrecisionChange={appState.setFormatPrecision}
+          onNotify={notify}
+        />
+      )}
+
+      {activeTool?.id === 'orifice-flow' && (
+        <OrificeFlowTool
+          formatConfig={appState.formatConfig}
+          showFormatBar={showFormatBar}
+          onModeChange={appState.setFormatMode}
+          onPrecisionChange={appState.setFormatPrecision}
+          onNotify={notify}
+        />
+      )}
+
+      {activeTool?.id === 'thermal-power' && (
+        <ThermalPowerTool
+          formatConfig={appState.formatConfig}
+          showFormatBar={showFormatBar}
+          onModeChange={appState.setFormatMode}
+          onPrecisionChange={appState.setFormatPrecision}
+          onNotify={notify}
+        />
+      )}
+
+      {activeTool?.id === 'purge-time' && (
+        <PurgeTimeTool
+          formatConfig={appState.formatConfig}
+          showFormatBar={showFormatBar}
+          onModeChange={appState.setFormatMode}
+          onPrecisionChange={appState.setFormatPrecision}
+          onNotify={notify}
+        />
+      )}
+
+      {activeTool?.id === 'ohms-law' && (
+        <OhmsLawTool
+          formatConfig={appState.formatConfig}
+          showFormatBar={showFormatBar}
+          onModeChange={appState.setFormatMode}
+          onPrecisionChange={appState.setFormatPrecision}
+          onNotify={notify}
+        />
+      )}
+
+      {activeTool?.id === 'thermal-expansion' && (
+        <ThermalExpansionTool
+          formatConfig={appState.formatConfig}
+          showFormatBar={showFormatBar}
+          onModeChange={appState.setFormatMode}
+          onPrecisionChange={appState.setFormatPrecision}
+          onNotify={notify}
         />
       )}
 
@@ -151,6 +281,7 @@ export function App() {
           showFormatBar={showFormatBar}
           onModeChange={appState.setFormatMode}
           onPrecisionChange={appState.setFormatPrecision}
+          onNotify={notify}
         />
       )}
 

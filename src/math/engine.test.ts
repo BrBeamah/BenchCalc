@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { CONVERTER_MAP } from '../converters/definitions'
 import { convertUnit } from '../converters/types'
+import { computeGasFlow } from '../tools/custom/gasFlow'
+import { computeOhmsLaw } from '../tools/custom/ohmsLaw'
+import { computeOrificeFlow } from '../tools/custom/orificeFlow'
 import { computePipeFlow } from '../tools/custom/pipeFlow'
+import { computePurgeTime } from '../tools/custom/purgeTime'
 import { computeCustomTapDrill } from '../tools/custom/tapDrill'
+import { computeThermalExpansion } from '../tools/custom/thermalExpansion'
+import { computeThermalPower } from '../tools/custom/thermalPower'
 import { evaluateExpression } from './evaluator'
 import { formatNumber, toNearestFraction } from './format'
 
@@ -128,5 +134,274 @@ describe('Custom R&D calculators', () => {
     expect(out).not.toBeNull()
     // 6.0 - 0.97428 = 5.0257 mm (standard shop drill is 5.0 mm)
     expect(out!.cutTapMm).toBeCloseTo(5.026, 2)
+  })
+
+  it('computes Multi-Gas Flow Pipe Math for single-gas N2 at 10 SLPM', () => {
+    // 10 SLPM (0 °C, 1 atm) N2 in 4.57 mm ID x 5 m drawn tube at 0 psig, 20 °C
+    const out = computeGasFlow({
+      streams: [{ gasId: 'nitrogen', massFlowValue: 10, massFlowUnit: 'SLPM' }],
+      gaugePressureValue: 0,
+      gaugePressureUnit: 'psig',
+      temperatureValue: 20,
+      temperatureUnit: 'C',
+      diameterValue: 4.57,
+      diameterUnit: 'mm',
+      lengthValue: 5,
+      lengthUnit: 'm',
+    })
+    expect(out).not.toBeNull()
+    expect(out!.densityKgM3).toBeCloseTo(1.1647, 3)
+    expect(out!.velocityMS).toBeCloseTo(10.9, 1)
+    expect(out!.reynolds).toBeCloseTo(3301, -1)
+    expect(out!.regime).toBe('Transitional')
+    expect(out!.backpressureKPa).toBeCloseTo(3.22, 1)
+    expect(out!.backpressurePsi).toBeCloseTo(0.467, 2)
+  })
+
+  it('computes multi-gas mixtures (N2 + H2) with Wilke viscosity and mole fractions', () => {
+    // 6 SLPM N2 + 4 SLPM H2 => 60% N2, 40% H2 by mole, total 10 SLPM
+    const mix = computeGasFlow({
+      streams: [
+        { gasId: 'nitrogen', massFlowValue: 6, massFlowUnit: 'SLPM' },
+        { gasId: 'hydrogen', massFlowValue: 4, massFlowUnit: 'SLPM' },
+      ],
+      gaugePressureValue: 0,
+      gaugePressureUnit: 'psig',
+      temperatureValue: 20,
+      temperatureUnit: 'C',
+      diameterValue: 4.57,
+      diameterUnit: 'mm',
+      lengthValue: 5,
+      lengthUnit: 'm',
+    })
+    expect(mix).not.toBeNull()
+    expect(mix!.totalSlpm).toBeCloseTo(10, 5)
+    expect(mix!.components).toHaveLength(2)
+    expect(mix!.components[0].moleFraction).toBeCloseTo(0.6, 5)
+    expect(mix!.components[1].moleFraction).toBeCloseTo(0.4, 5)
+    // Mass fractions: N2 = (0.6*28.0134)/17.6144 ≈ 0.9542, H2 ≈ 0.0458
+    expect(mix!.components[0].massFraction).toBeCloseTo(0.9542, 3)
+    expect(mix!.components[1].massFraction).toBeCloseTo(0.0458, 3)
+    // Mixture molar mass: 0.6*28.0134 + 0.4*2.01588 = 17.614 g/mol
+    expect(mix!.molarMassKgMol * 1000).toBeCloseTo(17.614, 2)
+    // Same total SLPM at same T, P => same volumetric velocity (~10.90 m/s)
+    expect(mix!.velocityMS).toBeCloseTo(10.9, 1)
+    // Lighter mixture => lower density & lower backpressure than pure N2
+    expect(mix!.backpressureKPa).toBeLessThan(3.22)
+    expect(mix!.backpressureKPa).toBeGreaterThan(1.0)
+
+    // Verify inH2Og unit (27.68 inH2O ≈ 1 psig)
+    const inH2oRun = computeGasFlow({
+      streams: [{ gasId: 'nitrogen', massFlowValue: 10, massFlowUnit: 'SLPM' }],
+      gaugePressureValue: 27.6799,
+      gaugePressureUnit: 'inH2Og',
+      temperatureValue: 20,
+      temperatureUnit: 'C',
+      diameterValue: 4.57,
+      diameterUnit: 'mm',
+      lengthValue: 5,
+      lengthUnit: 'm',
+    })
+    const psigRun = computeGasFlow({
+      streams: [{ gasId: 'nitrogen', massFlowValue: 10, massFlowUnit: 'SLPM' }],
+      gaugePressureValue: 1,
+      gaugePressureUnit: 'psig',
+      temperatureValue: 20,
+      temperatureUnit: 'C',
+      diameterValue: 4.57,
+      diameterUnit: 'mm',
+      lengthValue: 5,
+      lengthUnit: 'm',
+    })
+    expect(inH2oRun!.densityKgM3).toBeCloseTo(psigRun!.densityKgM3, 4)
+  })
+
+  it('matches SLPM and direct mass flow (g/min) and validates all 5 gases', () => {
+    const h2Slpm = computeGasFlow({
+      streams: [{ gasId: 'hydrogen', massFlowValue: 20, massFlowUnit: 'SLPM' }],
+      gaugePressureValue: 50,
+      gaugePressureUnit: 'psig',
+      temperatureValue: 25,
+      temperatureUnit: 'C',
+      diameterValue: 0.18,
+      diameterUnit: 'in',
+      lengthValue: 10,
+      lengthUnit: 'ft',
+    })
+    expect(h2Slpm).not.toBeNull()
+
+    const h2GMin = computeGasFlow({
+      streams: [{ gasId: 'hydrogen', massFlowValue: h2Slpm!.massFlowGMin, massFlowUnit: 'g_min' }],
+      gaugePressureValue: 50,
+      gaugePressureUnit: 'psig',
+      temperatureValue: 25,
+      temperatureUnit: 'C',
+      diameterValue: 0.18,
+      diameterUnit: 'in',
+      lengthValue: 10,
+      lengthUnit: 'ft',
+    })
+    expect(h2GMin).not.toBeNull()
+    expect(h2GMin!.velocityMS).toBeCloseTo(h2Slpm!.velocityMS, 8)
+    expect(h2GMin!.reynolds).toBeCloseTo(h2Slpm!.reynolds, 8)
+    expect(h2GMin!.backpressurePa).toBeCloseTo(h2Slpm!.backpressurePa, 8)
+
+    for (const gasId of ['hydrogen', 'argon', 'methane', 'nitrogen', 'air'] as const) {
+      const res = computeGasFlow({
+        streams: [{ gasId, massFlowValue: 5, massFlowUnit: 'SLPM' }],
+        gaugePressureValue: 1,
+        gaugePressureUnit: 'barg',
+        temperatureValue: 20,
+        temperatureUnit: 'C',
+        diameterValue: 6,
+        diameterUnit: 'mm',
+        lengthValue: 2,
+        lengthUnit: 'm',
+      })
+      expect(res).not.toBeNull()
+      expect(res!.velocityMS).toBeGreaterThan(0)
+      expect(res!.reynolds).toBeGreaterThan(0)
+      expect(res!.backpressurePa).toBeGreaterThan(0)
+    }
+
+    expect(
+      computeGasFlow({
+        streams: [{ gasId: 'air', massFlowValue: 5, massFlowUnit: 'SLPM' }],
+        gaugePressureValue: -15, // below absolute zero (-14.7 psig)
+        gaugePressureUnit: 'psig',
+        temperatureValue: 20,
+        temperatureUnit: 'C',
+        diameterValue: 6,
+        diameterUnit: 'mm',
+        lengthValue: 2,
+        lengthUnit: 'm',
+      }),
+    ).toBeNull()
+  })
+
+  it('converts Temperature, Power, Force, and Torque accurately', () => {
+    const conv = (cat: string, val: number, fromId: string, toId: string) => {
+      const def = CONVERTER_MAP[cat]
+      const from = def.units.find((u) => u.id === fromId)!
+      const to = def.units.find((u) => u.id === toId)!
+      return convertUnit(val, from, to)
+    }
+    expect(conv('temperature', 0, 'C', 'F')).toBeCloseTo(32, 8)
+    expect(conv('temperature', 100, 'C', 'F')).toBeCloseTo(212, 8)
+    expect(conv('temperature', 25, 'C', 'K')).toBeCloseTo(298.15, 8)
+    expect(conv('temperature', -40, 'C', 'F')).toBeCloseTo(-40, 8)
+    expect(conv('power', 1, 'kW', 'BTU_hr')).toBeCloseTo(3412.14, 1)
+    expect(conv('force', 1, 'lbf', 'N')).toBeCloseTo(4.44822, 4)
+    expect(conv('torque', 1, 'ft_lbf', 'N_m')).toBeCloseTo(1.35582, 4)
+  })
+
+  it('computes Orifice / Cv choked and subsonic gas flow', () => {
+    // 30 psig -> 0 psig N2 through 1 mm Cd=0.62 orifice: P2/P1 = 14.7/44.7 = 0.329 < 0.528 => choked
+    const choked = computeOrificeFlow({
+      mode: 'orifice',
+      gasId: 'nitrogen',
+      upstreamPressureValue: 30,
+      upstreamPressureUnit: 'psig',
+      downstreamPressureValue: 0,
+      downstreamPressureUnit: 'psig',
+      temperatureValue: 20,
+      temperatureUnit: 'C',
+      orificeDiameterValue: 1,
+      orificeDiameterUnit: 'mm',
+      dischargeCoeff: 0.62,
+      cvValue: 0.05,
+    })
+    expect(choked).not.toBeNull()
+    expect(choked!.isChoked).toBe(true)
+    expect(choked!.slpm).toBeGreaterThan(15)
+    expect(choked!.slpm).toBeLessThan(35)
+
+    // Valve Cv mode subsonic check
+    const subsonic = computeOrificeFlow({
+      mode: 'cv',
+      gasId: 'air',
+      upstreamPressureValue: 10,
+      upstreamPressureUnit: 'psig',
+      downstreamPressureValue: 5,
+      downstreamPressureUnit: 'psig',
+      temperatureValue: 20,
+      temperatureUnit: 'C',
+      orificeDiameterValue: 1,
+      orificeDiameterUnit: 'mm',
+      dischargeCoeff: 0.62,
+      cvValue: 0.1,
+    })
+    expect(subsonic).not.toBeNull()
+    expect(subsonic!.isChoked).toBe(false)
+    expect(subsonic!.slpm).toBeGreaterThan(0)
+  })
+
+  it('computes Heating / Cooling Power (Q = m_dot * Cp * dT)', () => {
+    // 1 L/min water heated by 10 °C: m_dot = 0.9982/60 kg/s, Cp = 4184 => Q ≈ 696.1 W
+    const water = computeThermalPower({
+      mediumId: 'water',
+      flowValue: 1,
+      flowUnit: 'L_min',
+      tempInValue: 20,
+      tempOutValue: 30,
+      tempUnit: 'C',
+      efficiencyPct: 100,
+    })
+    expect(water).not.toBeNull()
+    expect(water!.mode).toBe('Heating')
+    expect(water!.powerW).toBeCloseTo(696.1, 0)
+  })
+
+  it('computes Purge & Chamber Residence Time', () => {
+    // 10 L chamber purged at 5 ALPM to 1% residual => tau = 2 min, N = ln(100) ≈ 4.605, t ≈ 9.21 min
+    const purge = computePurgeTime({
+      volumeValue: 10,
+      volumeUnit: 'L',
+      flowValue: 5,
+      flowUnit: 'L_min',
+      gaugePressureValue: 0,
+      gaugePressureUnit: 'psig',
+      temperatureValue: 20,
+      temperatureUnit: 'C',
+      targetResidualValue: 1,
+      targetResidualUnit: 'pct',
+    })
+    expect(purge).not.toBeNull()
+    expect(purge!.residenceTimeMin).toBeCloseTo(2, 5)
+    expect(purge!.volumeExchanges).toBeCloseTo(Math.LN10 * 2, 4)
+    expect(purge!.purgeTimeMin).toBeCloseTo(9.2103, 3)
+  })
+
+  it("computes Ohm's Law & 3-phase heater power + wire voltage drop", () => {
+    // 120 V, 1200 W DC/1ph => 10 A, 12 Ohm
+    const dc = computeOhmsLaw({
+      phase: 'dc_1ph',
+      pair: 'V_P',
+      aValue: 120,
+      bValue: 1200,
+      wireLengthValue: 50,
+      wireLengthUnit: 'ft',
+      awg: '14',
+    })
+    expect(dc).not.toBeNull()
+    expect(dc!.currentA).toBeCloseTo(10, 6)
+    expect(dc!.resistanceOhm).toBeCloseTo(12, 6)
+    // 2 * 50 ft * (2.575/1000) * 10 A = 2.575 V
+    expect(dc!.voltageDropV).toBeCloseTo(2.575, 3)
+  })
+
+  it('computes Thermal Expansion for 316 SS', () => {
+    // 100 mm SS316 (16 ppm/K), dT = 100 °C => dL = 0.16 mm
+    const exp = computeThermalExpansion({
+      materialId: 'ss316',
+      lengthValue: 100,
+      lengthUnit: 'mm',
+      tempInitialValue: 20,
+      tempFinalValue: 120,
+      tempUnit: 'C',
+    })
+    expect(exp).not.toBeNull()
+    expect(exp!.deltaLMm).toBeCloseTo(0.16, 6)
+    expect(exp!.finalLengthMm).toBeCloseTo(100.16, 6)
   })
 })

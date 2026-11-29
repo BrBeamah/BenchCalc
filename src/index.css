@@ -1087,3 +1087,180 @@ body {
     transform: translate(-50%, 0);
   }
 }
+
+/* Clipboard Paste & Copy Controls */
+.input-with-paste {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.input-with-paste .field-input,
+.input-with-paste .expr-input {
+  width: 100%;
+  padding-right: 38px;
+}
+
+.paste-btn {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.paste-btn:hover {
+  background: var(--bg-surface-2);
+  color: var(--accent-cyan);
+}
+
+.paste-btn:active {
+  transform: translateY(-50%) scale(0.93);
+}
+
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-2);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.copy-btn:hover {
+  color: var(--accent-amber);
+  border-color: var(--border-strong);
+}
+
+.copy-btn.copied {
+  color: var(--accent-green);
+  border-color: var(--accent-green);
+  background: var(--accent-green-soft);
+}
+
+.eval-preview-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.eval-preview-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--accent-amber);
+}
+
+.tape-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tape-row .tape-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.metric-tile.copyable {
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.metric-tile.copyable:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface-hover);
+}
+
+.metric-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* Multi-Gas Stream Cards */
+.gas-stream-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gas-stream-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-2);
+}
+
+.gas-stream-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.remove-gas-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--accent-red);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.remove-gas-btn:hover {
+  background: var(--accent-red-soft);
+  border-color: transparent;
+}
+
+.add-gas-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--accent-cyan);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.add-gas-btn:hover {
+  background: var(--accent-cyan-soft);
+  border-color: var(--accent-cyan);
+}
+
