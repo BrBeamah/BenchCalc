@@ -1264,3 +1264,369 @@ body {
   border-color: var(--accent-cyan);
 }
 
+/* Reference Tables Hub */
+.ref-tab-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.ref-tab-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.ref-tab-btn {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.ref-tab-btn.active {
+  background: var(--accent-amber-soft);
+  color: var(--accent-amber);
+  border-color: var(--accent-amber);
+}
+
+.ref-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ref-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ref-hint {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.ref-table-wrap {
+  overflow-x: auto;
+  border-radius: 13px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.ref-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-surface-2);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+.ref-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.ref-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ref-table tbody tr:hover {
+  background: var(--bg-surface-hover);
+}
+
+.ref-table tbody tr.selected-row {
+  background: var(--accent-amber-soft);
+}
+
+.ref-key {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ref-num {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.ref-num:hover {
+  color: var(--accent-cyan);
+}
+
+.accent-amber {
+  color: var(--accent-amber);
+  font-weight: 600;
+}
+
+.ref-sub {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  font-weight: 400;
+  white-space: normal;
+}
+
+.ref-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ref-mat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+
+.ref-mat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ref-mat-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bg-surface-2);
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.ref-table.compact th,
+.ref-table.compact td {
+  padding: 8px 6px;
+  font-size: 0.78rem;
+}
+
+/* Domain Color Palette (Dark OLED & Light Mode) */
+:root {
+  --domain-fluid: #22d3ee;
+  --domain-fluid-soft: rgba(34, 211, 238, 0.13);
+  --domain-geometry: #60a5fa;
+  --domain-geometry-soft: rgba(96, 165, 250, 0.14);
+  --domain-thermal: #f59e0b;
+  --domain-thermal-soft: rgba(245, 158, 11, 0.14);
+  --domain-mechanical: #34d399;
+  --domain-mechanical-soft: rgba(52, 211, 153, 0.13);
+  --domain-electrical: #a78bfa;
+  --domain-electrical-soft: rgba(167, 139, 250, 0.14);
+}
+
+[data-theme='light'] {
+  --domain-fluid: #0891b2;
+  --domain-fluid-soft: rgba(8, 145, 178, 0.11);
+  --domain-geometry: #2563eb;
+  --domain-geometry-soft: rgba(37, 99, 235, 0.11);
+  --domain-thermal: #d97706;
+  --domain-thermal-soft: rgba(217, 119, 6, 0.12);
+  --domain-mechanical: #059669;
+  --domain-mechanical-soft: rgba(5, 150, 105, 0.11);
+  --domain-electrical: #7c3aed;
+  --domain-electrical-soft: rgba(124, 58, 237, 0.11);
+}
+
+/* Collapsible Dashboard Categories */
+.collapsible-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.collapsible-section {
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.collapsible-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 14px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.collapsible-header:hover {
+  background: var(--bg-surface-hover);
+}
+
+.collapsible-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.collapsible-chevron {
+  color: var(--text-muted);
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+
+.collapsible-chevron.open {
+  transform: rotate(90deg);
+  color: var(--accent-amber);
+}
+
+.collapsible-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.collapsible-count {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-surface-2);
+}
+
+.collapsible-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 12px 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.domain-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.domain-group-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 6px;
+}
+
+.domain-group-label.domain-fluid { color: var(--domain-fluid); }
+.domain-group-label.domain-geometry { color: var(--domain-geometry); }
+.domain-group-label.domain-thermal { color: var(--domain-thermal); }
+.domain-group-label.domain-mechanical { color: var(--domain-mechanical); }
+.domain-group-label.domain-electrical { color: var(--domain-electrical); }
+
+/* Double-Wide (2-Column) Color-Coded Icon Tiles */
+.tile-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nav-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 76px;
+  padding: 10px 10px 11px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  border-left-width: 3px;
+  background: var(--bg-surface-2);
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.08s ease, border-color 0.12s ease;
+}
+
+.nav-tile:hover {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+}
+
+.nav-tile:active {
+  transform: scale(0.98);
+}
+
+.nav-tile.domain-fluid { border-left-color: var(--domain-fluid); }
+.nav-tile.domain-geometry { border-left-color: var(--domain-geometry); }
+.nav-tile.domain-thermal { border-left-color: var(--domain-thermal); }
+.nav-tile.domain-mechanical { border-left-color: var(--domain-mechanical); }
+.nav-tile.domain-electrical { border-left-color: var(--domain-electrical); }
+
+.nav-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.nav-tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.nav-tile-icon.domain-fluid { color: var(--domain-fluid); background: var(--domain-fluid-soft); }
+.nav-tile-icon.domain-geometry { color: var(--domain-geometry); background: var(--domain-geometry-soft); }
+.nav-tile-icon.domain-thermal { color: var(--domain-thermal); background: var(--domain-thermal-soft); }
+.nav-tile-icon.domain-mechanical { color: var(--domain-mechanical); background: var(--domain-mechanical-soft); }
+.nav-tile-icon.domain-electrical { color: var(--domain-electrical); background: var(--domain-electrical-soft); }
+
+.tile-pin {
+  width: 26px;
+  height: 26px;
+}
+
+.nav-tile-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.recent-chip-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.recent-chip-icon.domain-fluid { color: var(--domain-fluid); }
+.recent-chip-icon.domain-geometry { color: var(--domain-geometry); }
+.recent-chip-icon.domain-thermal { color: var(--domain-thermal); }
+.recent-chip-icon.domain-mechanical { color: var(--domain-mechanical); }
+.recent-chip-icon.domain-electrical { color: var(--domain-electrical); }
+
+
+

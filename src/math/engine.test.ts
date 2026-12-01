@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { CONVERTER_MAP } from '../converters/definitions'
 import { convertUnit } from '../converters/types'
+import { FLANGE_FITTING_DATA } from '../reference/flangeData'
+import { AS568_ORINGS, computeOringGroove } from '../reference/oringData'
+import { TAP_BOLT_DATA } from '../reference/tapBoltData'
+import { computeCircleCylinder } from '../tools/custom/circleCylinder'
 import { computeGasFlow } from '../tools/custom/gasFlow'
 import { computeOhmsLaw } from '../tools/custom/ohmsLaw'
 import { computeOrificeFlow } from '../tools/custom/orificeFlow'
 import { computePipeFlow } from '../tools/custom/pipeFlow'
 import { computePurgeTime } from '../tools/custom/purgeTime'
-import { computeCustomTapDrill } from '../tools/custom/tapDrill'
 import { computeThermalExpansion } from '../tools/custom/thermalExpansion'
 import { computeThermalPower } from '../tools/custom/thermalPower'
+import { solveTriangle } from '../tools/custom/triangleSolver'
 import { evaluateExpression } from './evaluator'
 import { formatNumber, toNearestFraction } from './format'
 
@@ -129,11 +133,27 @@ describe('Custom R&D calculators', () => {
     expect(out!.regime).toBe('Turbulent')
   })
 
-  it('computes custom 75% cut-tap drill for M6x1.0', () => {
-    const out = computeCustomTapDrill(6.0, 1.0, 75)
-    expect(out).not.toBeNull()
-    // 6.0 - 0.97428 = 5.0257 mm (standard shop drill is 5.0 mm)
-    expect(out!.cutTapMm).toBeCloseTo(5.026, 2)
+  it('provides AS568 O-ring table (common + full) and computes groove dimensions for all 4 mounting methods', () => {
+    expect(AS568_ORINGS.length).toBeGreaterThan(300)
+    const commonCount = AS568_ORINGS.filter((r) => r.common).length
+    expect(commonCount).toBeGreaterThan(80)
+    expect(commonCount).toBeLessThan(AS568_ORINGS.length)
+
+    const dash012 = AS568_ORINGS.find((r) => r.dash === '-012')!
+    expect(dash012).toBeDefined()
+    expect(dash012.csIn).toBeCloseTo(0.07, 3)
+
+    const radial = computeOringGroove(dash012, 'radial')
+    const face = computeOringGroove(dash012, 'face')
+    const sliding = computeOringGroove(dash012, 'sliding')
+    const rotary = computeOringGroove(dash012, 'rotary')
+
+    // Face seal has highest squeeze (shallowest gland), rotary has lowest squeeze (deepest gland)
+    expect(face.glandDepthMaxMm).toBeLessThan(radial.glandDepthMaxMm)
+    expect(radial.glandDepthMaxMm).toBeLessThan(sliding.glandDepthMaxMm)
+    expect(sliding.glandDepthMaxMm).toBeLessThan(rotary.glandDepthMaxMm)
+    expect(radial.fillPct).toBeGreaterThan(60)
+    expect(radial.fillPct).toBeLessThan(90)
   })
 
   it('computes Multi-Gas Flow Pipe Math for single-gas N2 at 10 SLPM', () => {
@@ -403,5 +423,50 @@ describe('Custom R&D calculators', () => {
     expect(exp).not.toBeNull()
     expect(exp!.deltaLMm).toBeCloseTo(0.16, 6)
     expect(exp!.finalLengthMm).toBeCloseTo(100.16, 6)
+  })
+
+  it('solves triangles (SAS, SSS, ASA) and rejects impossible inputs', () => {
+    // 3-4-5 right triangle via SAS (a=3, b=4, C=90°)
+    const right = solveTriangle({ a: 3, b: 4, C: 90 })
+    expect(right.ok).toBe(true)
+    if (right.ok) {
+      expect(right.solution.c).toBeCloseTo(5, 6)
+      expect(right.solution.A).toBeCloseTo(36.8699, 3)
+      expect(right.solution.B).toBeCloseTo(53.1301, 3)
+      expect(right.solution.area).toBeCloseTo(6, 6)
+      expect(right.solution.kind).toBe('Right')
+    }
+
+    // Equilateral via SSS
+    const eq = solveTriangle({ a: 10, b: 10, c: 10 })
+    expect(eq.ok).toBe(true)
+    if (eq.ok) {
+      expect(eq.solution.A).toBeCloseTo(60, 6)
+      expect(eq.solution.B).toBeCloseTo(60, 6)
+      expect(eq.solution.C).toBeCloseTo(60, 6)
+    }
+
+    // Impossible triangle inequality
+    expect(solveTriangle({ a: 1, b: 2, c: 10 }).ok).toBe(false)
+    // Only angles (no scale)
+    expect(solveTriangle({ A: 60, B: 60, C: 60 }).ok).toBe(false)
+  })
+
+  it('computes Circle, Ring & Cylinder geometry accurately', () => {
+    // 2 in OD, 1 in ID, 10 in long tube => wall 0.5 in, ring area = pi*(1^2 - 0.5^2) = 2.3562 in^2
+    const tube = computeCircleCylinder({ odValue: 2, idValue: 1, lengthValue: 10, unit: 'in' })
+    expect(tube).not.toBeNull()
+    expect(tube!.isHollow).toBe(true)
+    expect(tube!.wallIn).toBeCloseTo(0.5, 6)
+    expect(tube!.areaIn2).toBeCloseTo(Math.PI * 0.75, 4)
+    expect(tube!.volumeIn3).toBeCloseTo(Math.PI * 7.5, 4)
+  })
+
+  it('sorts Tap & Bolt chart by increasing tap drill diameter and includes Tri-Clamp flanges', () => {
+    for (let i = 1; i < TAP_BOLT_DATA.length; i++) {
+      expect(TAP_BOLT_DATA[i].cutTapMm).toBeGreaterThanOrEqual(TAP_BOLT_DATA[i - 1].cutTapMm)
+    }
+    const triClamps = FLANGE_FITTING_DATA.filter((f) => f.category === 'triclamp')
+    expect(triClamps.length).toBeGreaterThanOrEqual(8)
   })
 })

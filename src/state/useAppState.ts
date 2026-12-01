@@ -30,8 +30,8 @@ const DEFAULT_PINNED_UNITS: Record<string, string[]> = Object.fromEntries(
 const DEFAULT_STATE: PersistedState = {
   theme: 'dark',
   formatConfig: DEFAULT_FORMAT_CONFIG,
-  pinnedToolIds: ['calculator', 'length', 'pressure', 'flow-volumetric'],
-  recentToolIds: ['length', 'pressure', 'flow-volumetric', 'pipe-flow'],
+  pinnedToolIds: ['length', 'pressure', 'flow-volumetric', 'gas-flow'],
+  recentToolIds: ['length', 'pressure', 'flow-volumetric', 'gas-flow'],
   pinnedUnitsByConverter: DEFAULT_PINNED_UNITS,
   calcHistory: [],
   angleMode: 'deg',

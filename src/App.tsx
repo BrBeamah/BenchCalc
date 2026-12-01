@@ -1,15 +1,16 @@
 import { ArrowLeft, Moon, Pin, SlidersHorizontal, Sun } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CalculatorView } from './components/CalculatorView'
+import { CircleCylinderTool } from './components/CircleCylinderTool'
 import { Dashboard } from './components/Dashboard'
 import { GasFlowTool } from './components/GasFlowTool'
 import { OhmsLawTool } from './components/OhmsLawTool'
 import { OrificeFlowTool } from './components/OrificeFlowTool'
 import { PipeFlowTool } from './components/PipeFlowTool'
 import { PurgeTimeTool } from './components/PurgeTimeTool'
-import { TapDrillTool } from './components/TapDrillTool'
+import { ReferenceTablesView } from './components/ReferenceTablesView'
 import { ThermalExpansionTool } from './components/ThermalExpansionTool'
 import { ThermalPowerTool } from './components/ThermalPowerTool'
+import { TriangleSolverTool } from './components/TriangleSolverTool'
 import { UnitConverterView } from './components/UnitConverterView'
 import { CONVERTER_MAP } from './converters/definitions'
 import { useAppState } from './state/useAppState'
@@ -134,17 +135,19 @@ export function App() {
         <div className="top-bar-right">
           {activeTool && (
             <>
-              <button
-                type="button"
-                className={`pill-btn ${showFormatBar ? 'amber' : ''}`}
-                title="Toggle number formatting controls"
-                onClick={() => setShowFormatBar((s) => !s)}
-              >
-                <SlidersHorizontal size={13} />
-                <span>
-                  {appState.formatConfig.mode.toUpperCase()} {appState.formatConfig.precision}
-                </span>
-              </button>
+              {activeTool.kind !== 'reference' && (
+                <button
+                  type="button"
+                  className={`pill-btn ${showFormatBar ? 'amber' : ''}`}
+                  title="Toggle number formatting controls"
+                  onClick={() => setShowFormatBar((s) => !s)}
+                >
+                  <SlidersHorizontal size={13} />
+                  <span>
+                    {appState.formatConfig.mode.toUpperCase()} {appState.formatConfig.precision}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 className={`icon-btn ${isPinned ? 'active' : ''}`}
@@ -190,15 +193,20 @@ export function App() {
         />
       )}
 
-      {activeTool?.kind === 'calculator' && (
-        <CalculatorView
-          history={appState.calcHistory}
-          angleMode={appState.angleMode}
+      {activeTool?.id === 'triangle-solver' && (
+        <TriangleSolverTool
           formatConfig={appState.formatConfig}
           showFormatBar={showFormatBar}
-          onAddHistory={appState.addCalcHistory}
-          onClearHistory={appState.clearCalcHistory}
-          onToggleAngleMode={appState.toggleAngleMode}
+          onModeChange={appState.setFormatMode}
+          onPrecisionChange={appState.setFormatPrecision}
+          onNotify={notify}
+        />
+      )}
+
+      {activeTool?.id === 'circle-cylinder' && (
+        <CircleCylinderTool
+          formatConfig={appState.formatConfig}
+          showFormatBar={showFormatBar}
           onModeChange={appState.setFormatMode}
           onPrecisionChange={appState.setFormatPrecision}
           onNotify={notify}
@@ -275,14 +283,8 @@ export function App() {
         />
       )}
 
-      {activeTool?.id === 'tap-drill' && (
-        <TapDrillTool
-          formatConfig={appState.formatConfig}
-          showFormatBar={showFormatBar}
-          onModeChange={appState.setFormatMode}
-          onPrecisionChange={appState.setFormatPrecision}
-          onNotify={notify}
-        />
+      {activeTool?.kind === 'reference' && (
+        <ReferenceTablesView initialTab={activeTool.refTab} onNotify={notify} />
       )}
 
       {toast && (
