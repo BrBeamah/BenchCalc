@@ -1,6 +1,10 @@
 import { ArrowLeft, Moon, Pin, SlidersHorizontal, Sun } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CncOpId } from './cnc/types'
 import { CircleCylinderTool } from './components/CircleCylinderTool'
+import { CncOperationView } from './components/CncOperationView'
+import { CncSettingsView } from './components/CncSettingsView'
+import { ComplexHoleTool } from './components/ComplexHoleTool'
 import { Dashboard } from './components/Dashboard'
 import { GasFlowTool } from './components/GasFlowTool'
 import { OhmsLawTool } from './components/OhmsLawTool'
@@ -8,12 +12,14 @@ import { OrificeFlowTool } from './components/OrificeFlowTool'
 import { PipeFlowTool } from './components/PipeFlowTool'
 import { PurgeTimeTool } from './components/PurgeTimeTool'
 import { ReferenceTablesView } from './components/ReferenceTablesView'
+import { RichardsonTool } from './components/RichardsonTool'
 import { ThermalExpansionTool } from './components/ThermalExpansionTool'
 import { ThermalPowerTool } from './components/ThermalPowerTool'
 import { TriangleSolverTool } from './components/TriangleSolverTool'
 import { UnitConverterView } from './components/UnitConverterView'
 import { CONVERTER_MAP } from './converters/definitions'
 import { useAppState } from './state/useAppState'
+import { useCncSettings } from './state/useCncSettings'
 import { TOOL_MAP } from './tools/registry'
 
 function getToolIdFromHash(): string | null {
@@ -30,6 +36,7 @@ interface NavHistoryState {
 
 export function App() {
   const appState = useAppState()
+  const cncSettings = useCncSettings()
   const [activeToolId, setActiveToolId] = useState<string | null>(() => getToolIdFromHash())
   const historyDepthRef = useRef(0)
   const [showFormatBar, setShowFormatBar] = useState(false)
@@ -135,7 +142,7 @@ export function App() {
         <div className="top-bar-right">
           {activeTool && (
             <>
-              {activeTool.kind !== 'reference' && (
+              {activeTool.kind !== 'reference' && activeTool.kind !== 'cnc' && (
                 <button
                   type="button"
                   className={`pill-btn ${showFormatBar ? 'amber' : ''}`}
@@ -263,6 +270,16 @@ export function App() {
         />
       )}
 
+      {activeTool?.id === 'richardson' && (
+        <RichardsonTool
+          formatConfig={appState.formatConfig}
+          showFormatBar={showFormatBar}
+          onModeChange={appState.setFormatMode}
+          onPrecisionChange={appState.setFormatPrecision}
+          onNotify={notify}
+        />
+      )}
+
       {activeTool?.id === 'ohms-law' && (
         <OhmsLawTool
           formatConfig={appState.formatConfig}
@@ -282,6 +299,33 @@ export function App() {
           onNotify={notify}
         />
       )}
+
+      {activeTool?.id === 'cnc-settings' && (
+        <CncSettingsView
+          settings={cncSettings.settings}
+          onUpdate={cncSettings.updateSettings}
+          onReset={cncSettings.resetSettings}
+          onNotify={notify}
+        />
+      )}
+
+      {activeTool?.id === 'cnc-complex-hole' && (
+        <ComplexHoleTool
+          settings={cncSettings.settings}
+          onNotify={notify}
+        />
+      )}
+
+      {activeTool?.kind === 'cnc' &&
+        activeTool.id !== 'cnc-settings' &&
+        activeTool.id !== 'cnc-complex-hole' && (
+          <CncOperationView
+            key={activeTool.id}
+            opId={activeTool.id as CncOpId}
+            settings={cncSettings.settings}
+            onNotify={notify}
+          />
+        )}
 
       {activeTool?.kind === 'reference' && (
         <ReferenceTablesView initialTab={activeTool.refTab} onNotify={notify} />

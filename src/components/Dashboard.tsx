@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useSessionState } from '../state/useSessionState'
 import {
   ALL_TOOLS,
+  CNC_TOOLS,
   CONVERTER_TOOLS,
   CUSTOM_TOOLS,
   DOMAIN_LABELS,
@@ -40,6 +41,7 @@ export function Dashboard({
   const [openConverters, setOpenConverters] = useSessionState('dash:open:converters', false)
   const [openSimple, setOpenSimple] = useSessionState('dash:open:simple', false)
   const [openEngineering, setOpenEngineering] = useSessionState('dash:open:engineering', false)
+  const [openCnc, setOpenCnc] = useSessionState('dash:open:cnc', false)
   const [openReference, setOpenReference] = useSessionState('dash:open:reference', false)
 
   const trimmed = query.trim().toLowerCase()
@@ -66,6 +68,7 @@ export function Dashboard({
   const converterGroups = useMemo(() => groupByDomain(CONVERTER_TOOLS), [])
   const simpleGroups = useMemo(() => groupByDomain(SIMPLE_TOOLS), [])
   const customGroups = useMemo(() => groupByDomain(CUSTOM_TOOLS), [])
+  const cncGroups = useMemo(() => groupByDomain(CNC_TOOLS), [])
   const referenceGroups = useMemo(() => groupByDomain(REFERENCE_TOOLS), [])
 
   const renderTile = (tool: ToolRegistryItem) => {
@@ -248,6 +251,14 @@ export function Dashboard({
               openEngineering,
               () => setOpenEngineering((v) => !v),
               customGroups,
+            )}
+            {renderCollapsibleCategory(
+              'cnc',
+              'CNC / G-Code (VF-1)',
+              CNC_TOOLS.length,
+              openCnc,
+              () => setOpenCnc((v) => !v),
+              cncGroups,
             )}
             {renderCollapsibleCategory(
               'reference',

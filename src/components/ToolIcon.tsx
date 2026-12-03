@@ -1,5 +1,6 @@
 import {
   ArrowDownToLine,
+  ArrowUpDown,
   Box,
   Cable,
   Circle,
@@ -9,12 +10,16 @@ import {
   Disc,
   Flame,
   Gauge,
+  Grid3X3,
   Hexagon,
   Layers,
   Maximize2,
+  MoveHorizontal,
   Ruler,
+  Settings,
   ShieldCheck,
   Square,
+  Target,
   Thermometer,
   Timer,
   Triangle,
@@ -78,5 +83,15 @@ export function ToolIcon({ iconId, size = 16 }: ToolIconProps) {
       return <Triangle size={size} />
     case 'circle':
       return <Circle size={size} />
+    case 'settings':
+      return <Settings size={size} />
+    case 'grid':
+      return <Grid3X3 size={size} />
+    case 'target':
+      return <Target size={size} />
+    case 'slot':
+      return <MoveHorizontal size={size} />
+    case 'buoyancy':
+      return <ArrowUpDown size={size} />
   }
 }

@@ -950,6 +950,14 @@ body {
 .field-row {
   display: flex;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.field-row > .field-select {
+  width: auto;
+  flex: 0 0 auto;
+  max-width: 45%;
 }
 
 .field-input {
@@ -1627,6 +1635,252 @@ body {
 .recent-chip-icon.domain-thermal { color: var(--domain-thermal); }
 .recent-chip-icon.domain-mechanical { color: var(--domain-mechanical); }
 .recent-chip-icon.domain-electrical { color: var(--domain-electrical); }
+.recent-chip-icon.domain-cnc { color: var(--domain-cnc); }
+
+/* CNC / Haas VF-1 Domain & Component Styles */
+:root {
+  --domain-cnc: #fb923c;
+  --domain-cnc-soft: rgba(251, 146, 60, 0.15);
+}
+
+[data-theme='light'] {
+  --domain-cnc: #ea580c;
+  --domain-cnc-soft: rgba(234, 88, 12, 0.12);
+}
+
+.domain-group-label.domain-cnc { color: var(--domain-cnc); }
+.nav-tile.domain-cnc { border-left-color: var(--domain-cnc); }
+.nav-tile-icon.domain-cnc { color: var(--domain-cnc); background: var(--domain-cnc-soft); }
+
+.inline-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent-cyan);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cnc-sf-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.cnc-sf-strip strong {
+  color: var(--accent-amber);
+}
+
+/* Interactive Datum Picker */
+.datum-picker-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.datum-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.datum-axis-hint {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.cnc-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.cnc-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.cnc-grid-2 .field-group,
+.cnc-grid-3 .field-group,
+.form-grid .field-group {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cnc-grid-2 .field-input,
+.cnc-grid-3 .field-input,
+.cnc-grid-2 .field-select,
+.cnc-grid-3 .field-select,
+.form-grid .field-input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.form-grid .field-select {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.datum-box {
+  position: relative;
+  width: 170px;
+  height: 82px;
+  border-radius: 6px;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.datum-box-caption {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.datum-dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.datum-dot:hover {
+  border-color: var(--accent-cyan);
+  color: var(--text-primary);
+}
+
+.datum-dot.active {
+  background: var(--accent-amber);
+  border-color: var(--accent-amber);
+  color: #0d1015;
+  transform: translate(-50%, -50%) scale(1.1);
+}
+
+/* Toolpath SVG & Export Controls */
+.toolpath-svg-wrap {
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  overflow: hidden;
+}
+
+.cnc-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.cnc-alert.error {
+  background: var(--accent-red-soft);
+  color: var(--accent-red);
+  border: 1px solid var(--accent-red);
+}
+
+.cnc-alert.warn {
+  background: var(--accent-amber-soft);
+  color: var(--accent-amber);
+  border: 1px solid var(--accent-amber);
+}
+
+.cnc-export-row {
+  display: flex;
+  gap: 8px;
+}
+
+.cnc-action-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cnc-action-btn.primary {
+  background: var(--accent-amber);
+  border-color: transparent;
+  color: #0d1015;
+  font-weight: 700;
+}
+
+.cnc-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.gcode-pre {
+  margin: 0;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre;
+}
+
 
 
 

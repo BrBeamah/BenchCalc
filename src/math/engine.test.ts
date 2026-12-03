@@ -1,4 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { generateComplexHole } from '../cnc/complexHole'
+import {
+  generateCircularBoss,
+  generateCircularPocket,
+  generateDrilling,
+  generateFacing,
+  generateOringGroove,
+  generateRectPocket,
+} from '../cnc/generators'
+import { computeSpeedsFeeds } from '../cnc/speedsFeeds'
+import { DEFAULT_HAAS_VF1_SETTINGS } from '../cnc/types'
 import { CONVERTER_MAP } from '../converters/definitions'
 import { convertUnit } from '../converters/types'
 import { FLANGE_FITTING_DATA } from '../reference/flangeData'
@@ -10,6 +21,7 @@ import { computeOhmsLaw } from '../tools/custom/ohmsLaw'
 import { computeOrificeFlow } from '../tools/custom/orificeFlow'
 import { computePipeFlow } from '../tools/custom/pipeFlow'
 import { computePurgeTime } from '../tools/custom/purgeTime'
+import { computeRichardson } from '../tools/custom/richardson'
 import { computeThermalExpansion } from '../tools/custom/thermalExpansion'
 import { computeThermalPower } from '../tools/custom/thermalPower'
 import { solveTriangle } from '../tools/custom/triangleSolver'
@@ -469,4 +481,287 @@ describe('Custom R&D calculators', () => {
     const triClamps = FLANGE_FITTING_DATA.filter((f) => f.category === 'triclamp')
     expect(triClamps.length).toBeGreaterThanOrEqual(8)
   })
+
+  it('clamps Haas VF-1 speeds/feeds to 10,000 RPM and enforces 20x16x20 max travel limits', () => {
+    // 0.125" ZrN carbide in Al 6061 => SFM 780 => raw RPM ~23,835 => clamped to 10,000 RPM
+    const sf = computeSpeedsFeeds({
+      materialId: 'al6061',
+      toolMaterialId: 'carbide_zrn',
+      toolDiam: 0.125,
+      flutes: 3,
+      chipload: 0.002,
+      units: 'in',
+      settings: DEFAULT_HAAS_VF1_SETTINGS,
+    })
+    expect(sf).not.toBeNull()
+    expect(sf!.rpm).toBe(10000)
+    expect(sf!.rpmClamped).toBe(true)
+    expect(sf!.feed).toBeCloseTo(60, 4)
+
+    // Oversized facing stock (25" > 20" VF-1 X travel) must produce a hard error
+    const tooBig = generateFacing({
+      units: 'in',
+      toolNumber: 1,
+      toolDiam: 0.5,
+      flutes: 3,
+      chipload: 0.002,
+      workMaterialName: 'Aluminum 6061-T6',
+      toolMaterialName: 'Carbide (ZrN)',
+      datum: 'BL',
+      stockX: 25,
+      stockY: 4,
+      sf: sf!,
+      settings: DEFAULT_HAAS_VF1_SETTINGS,
+      totalDepth: 0.05,
+      stepdown: 0.025,
+      stepoverPct: 60,
+    })
+    expect(tooBig.errors.length).toBeGreaterThan(0)
+    expect(tooBig.errors[0]).toContain('X travel')
+
+    // Verify all 6 generators emit known-good Haas VF-1 ISO G-code with ZERO G00 rapids
+    const base = {
+      units: 'in' as const,
+      toolNumber: 1,
+      toolDiam: 0.125,
+      flutes: 3,
+      chipload: 0.002,
+      workMaterialName: 'Aluminum 6061-T6',
+      toolMaterialName: 'Carbide (ZrN)',
+      datum: 'BL' as const,
+      stockX: 4,
+      stockY: 3,
+      sf: sf!,
+      settings: DEFAULT_HAAS_VF1_SETTINGS,
+    }
+    const progs = [
+      generateFacing({ ...base, totalDepth: 0.05, stepdown: 0.025, stepoverPct: 65 }),
+      generateDrilling({
+        ...base,
+        pattern: 'bcd',
+        cycle: 'G83',
+        centerX: 0,
+        centerY: 0,
+        bcdDiam: 2,
+        holeCount: 6,
+        startAngleDeg: 0,
+        gridCols: 2,
+        gridRows: 2,
+        gridSpaceX: 1,
+        gridSpaceY: 1,
+        depth: 0.5,
+        peckQ: 0.1,
+      }),
+      generateCircularPocket({ ...base, pocketDiam: 1, centerX: 0, centerY: 0, totalDepth: 0.2, stepdown: 0.05, stepoverPct: 45, finishStock: 0.01 }),
+      generateOringGroove({ ...base, grooveMeanDiam: 1.1, grooveWidth: 0.145, grooveDepth: 0.078, stepdown: 0.025, centerX: 0, centerY: 0 }),
+      generateRectPocket({ ...base, pocketX: 2, pocketY: 1, centerX: 0, centerY: 0, totalDepth: 0.2, stepdown: 0.05, stepoverPct: 45, finishStock: 0.01 }),
+      generateCircularBoss({ ...base, bossDiam: 1.5, centerX: 0, centerY: 0, totalDepth: 0.2, stepdown: 0.05, finishStock: 0.01 }),
+    ]
+    for (const p of progs) {
+      expect(p.errors).toEqual([])
+      expect(p.code).toContain('N5 G20 G17 G40 G80 G90')
+      expect(p.code).toContain('G01 G90 G53 G49 H0 Z0.')
+      expect(p.code).toContain('T01 M06')
+      expect(p.code).toContain('G54 G90 G94')
+      expect(p.code).toContain('G43 H01')
+      expect(p.code).toContain('G01 G54 X0. Y0.')
+      expect(p.code).toContain('--- TOOL LIST ---')
+      expect(p.code).toContain('DATUM: BACK-LEFT CORNER')
+      expect(p.code).toContain('CHIPLOAD: 0.002')
+      expect(p.code).toContain('M30')
+      // Zero rapid movements anywhere in executable G-code lines
+      const execCode = p.code
+        .split(/\r?\n/)
+        .filter((line) => !line.trim().startsWith('('))
+        .join('\n')
+      expect(execCode).not.toContain('G00')
+      expect(p.partShapes.length).toBeGreaterThanOrEqual(1)
+      expect(p.segments.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('generates multi-tool Complex / Stepped Hole in Haas VF-1 format with zero G00 and no M01', () => {
+    const res = generateComplexHole({
+      units: 'in',
+      workMaterialId: 'al6061',
+      datum: 'BL',
+      stockX: 4,
+      stockY: 3,
+      holeOffsetX: 0,
+      holeOffsetY: 0,
+      settings: DEFAULT_HAAS_VF1_SETTINGS,
+      steps: [
+        {
+          id: 's1',
+          kind: 'peck',
+          toolNumber: 1,
+          toolDiam: 0.125,
+          flutes: 2,
+          toolMaterialId: 'carbide_tialn',
+          chipload: 0.0015,
+          depth: 0.75,
+          peckQ: 0.1,
+          boreDiam: 0.25,
+          stepdown: 0.05,
+          stepoverPct: 45,
+          finishStock: 0.01,
+        },
+        {
+          id: 's2',
+          kind: 'peck',
+          toolNumber: 2,
+          toolDiam: 0.25,
+          flutes: 2,
+          toolMaterialId: 'carbide_tialn',
+          chipload: 0.002,
+          depth: 0.45,
+          peckQ: 0.1,
+          boreDiam: 0.5,
+          stepdown: 0.05,
+          stepoverPct: 45,
+          finishStock: 0.01,
+        },
+        {
+          id: 's3',
+          kind: 'counterbore',
+          toolNumber: 3,
+          toolDiam: 0.25,
+          flutes: 3,
+          toolMaterialId: 'carbide_zrn',
+          chipload: 0.002,
+          depth: 0.2,
+          peckQ: 0.1,
+          boreDiam: 0.5,
+          stepdown: 0.05,
+          stepoverPct: 45,
+          finishStock: 0.01,
+        },
+      ],
+    })
+    expect(res.errors).toEqual([])
+    expect(res.crossSection).toHaveLength(3)
+    expect(res.code).toContain('N5 G20 G17 G40 G80 G90')
+    expect(res.code).toContain('T01 M06')
+    expect(res.code).toContain('T02 M06')
+    expect(res.code).toContain('T03 M06')
+    expect(res.code).toContain('OP 1: T01 PECK DRILL')
+    expect(res.code).toContain('OP 2: T02 PECK DRILL')
+    expect(res.code).toContain('OP 3: T03 COUNTERBORE')
+    expect(res.code).toContain('G01 G54 X0. Y0.')
+    expect(res.code).not.toContain('M01')
+    const execCode = res.code
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('('))
+      .join('\n')
+    expect(execCode).not.toContain('G00')
+  })
+
+  it('computes Mixed-Convection Richardson number from multi-gas streams of varying temperatures', () => {
+    // Two equal-flow N2 streams at 20 °C and 100 °C => adiabatic T_mix = 60 °C
+    const sameGas = computeRichardson({
+      streams: [
+        { gasId: 'nitrogen', flowValue: 10, flowUnit: 'SLPM', tempValue: 20, tempUnit: 'C' },
+        { gasId: 'nitrogen', flowValue: 10, flowUnit: 'SLPM', tempValue: 100, tempUnit: 'C' },
+      ],
+      gaugePressureValue: 0,
+      gaugePressureUnit: 'psig',
+      wallTempValue: 260,
+      wallTempUnit: 'C',
+      diameterValue: 50,
+      diameterUnit: 'mm',
+    })
+    expect(sameGas).not.toBeNull()
+    expect(sameGas!.tMixC).toBeCloseTo(60, 4)
+    expect(sameGas!.tFilmC).toBeCloseTo(160, 4)
+    expect(sameGas!.thermalDirection).toBe('Heated Wall')
+    // Exact identity Ri = Gr / Re^2
+    expect(sameGas!.richardson).toBeCloseTo(sameGas!.grashof / (sameGas!.reynolds * sameGas!.reynolds), 8)
+    // Verify custom L scales Ri linearly (since U is fixed by tube ID D)
+    const customL = computeRichardson({
+      streams: [
+        { gasId: 'nitrogen', flowValue: 10, flowUnit: 'SLPM', tempValue: 20, tempUnit: 'C' },
+        { gasId: 'nitrogen', flowValue: 10, flowUnit: 'SLPM', tempValue: 100, tempUnit: 'C' },
+      ],
+      gaugePressureValue: 0,
+      gaugePressureUnit: 'psig',
+      wallTempValue: 260,
+      wallTempUnit: 'C',
+      diameterValue: 50,
+      diameterUnit: 'mm',
+      useCustomLength: true,
+      customLengthValue: 100,
+      customLengthUnit: 'mm',
+    })
+    expect(customL).not.toBeNull()
+    expect(customL!.richardson).toBeCloseTo(sameGas!.richardson * 2, 6)
+
+    // High-velocity small tube => Forced convection (Ri < 0.1)
+    const forced = computeRichardson({
+      streams: [
+        { gasId: 'nitrogen', flowValue: 50, flowUnit: 'SLPM', tempValue: 25, tempUnit: 'C' },
+        { gasId: 'hydrogen', flowValue: 10, flowUnit: 'SLPM', tempValue: 200, tempUnit: 'C' },
+      ],
+      gaugePressureValue: 0,
+      gaugePressureUnit: 'psig',
+      wallTempValue: 300,
+      wallTempUnit: 'C',
+      diameterValue: 10,
+      diameterUnit: 'mm',
+    })
+    expect(forced).not.toBeNull()
+    expect(forced!.regime).toBe('Forced')
+    expect(forced!.richardson).toBeLessThan(0.1)
+    expect(forced!.components).toHaveLength(2)
+
+    // Very slow flow in large hot reactor => Natural convection (Ri > 10)
+    const natural = computeRichardson({
+      streams: [
+        { gasId: 'argon', flowValue: 0.5, flowUnit: 'SLPM', tempValue: 25, tempUnit: 'C' },
+      ],
+      gaugePressureValue: 0,
+      gaugePressureUnit: 'psig',
+      wallTempValue: 500,
+      wallTempUnit: 'C',
+      diameterValue: 150,
+      diameterUnit: 'mm',
+    })
+    expect(natural).not.toBeNull()
+    expect(natural!.regime).toBe('Natural')
+    expect(natural!.richardson).toBeGreaterThan(10)
+
+    // Verify Ri = 0.1 target flow rate & avg inlet temperature round-trip exactly to Ri = 0.1
+    const scaleK = sameGas!.targetRi01.flowScaleFactor
+    const atTargetFlow = computeRichardson({
+      streams: [
+        { gasId: 'nitrogen', flowValue: 10 * scaleK, flowUnit: 'SLPM', tempValue: 20, tempUnit: 'C' },
+        { gasId: 'nitrogen', flowValue: 10 * scaleK, flowUnit: 'SLPM', tempValue: 100, tempUnit: 'C' },
+      ],
+      gaugePressureValue: 0,
+      gaugePressureUnit: 'psig',
+      wallTempValue: 260,
+      wallTempUnit: 'C',
+      diameterValue: 50,
+      diameterUnit: 'mm',
+    })
+    expect(atTargetFlow).not.toBeNull()
+    expect(atTargetFlow!.richardson).toBeCloseTo(0.1, 6)
+    expect(atTargetFlow!.totalSlpm).toBeCloseTo(sameGas!.targetRi01.requiredSlpm, 5)
+
+    const targetTempC = sameGas!.targetRi01.requiredTMixC!
+    expect(targetTempC).not.toBeNull()
+    const atTargetTemp = computeRichardson({
+      streams: [
+        { gasId: 'nitrogen', flowValue: 20, flowUnit: 'SLPM', tempValue: targetTempC, tempUnit: 'C' },
+      ],
+      gaugePressureValue: 0,
+      gaugePressureUnit: 'psig',
+      wallTempValue: 260,
+      wallTempUnit: 'C',
+      diameterValue: 50,
+      diameterUnit: 'mm',
+    })
+    expect(atTargetTemp).not.toBeNull()
+    expect(atTargetTemp!.richardson).toBeCloseTo(0.1, 5)
+  })
 })
+

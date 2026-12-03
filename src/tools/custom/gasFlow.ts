@@ -175,7 +175,7 @@ export function gasViscosityPaS(gas: GasPreset, temperatureK: number): number {
 }
 
 /** Wilke's mixing rule for multicomponent ideal gas dynamic viscosity (Pa·s) */
-function wilkeMixtureViscosity(
+export function wilkeMixtureViscosity(
   components: { moleFraction: number; molarMassKgMol: number; viscosityPaS: number }[],
 ): number {
   if (components.length === 1) return components[0].viscosityPaS

@@ -1,7 +1,7 @@
 import { CONVERTERS } from '../converters/definitions'
 
-export type ToolKind = 'converter' | 'simple' | 'custom' | 'reference'
-export type ToolDomain = 'fluid' | 'geometry' | 'thermal' | 'mechanical' | 'electrical'
+export type ToolKind = 'converter' | 'simple' | 'custom' | 'cnc' | 'reference'
+export type ToolDomain = 'fluid' | 'geometry' | 'thermal' | 'mechanical' | 'electrical' | 'cnc'
 
 export type ToolIconId =
   | 'gauge'
@@ -27,6 +27,11 @@ export type ToolIconId =
   | 'cable'
   | 'triangle'
   | 'circle'
+  | 'settings'
+  | 'grid'
+  | 'target'
+  | 'slot'
+  | 'buoyancy'
 
 export type RefTabId =
   | 'tap-bolt'
@@ -44,6 +49,7 @@ export const DOMAIN_LABELS: Record<ToolDomain, string> = {
   thermal: 'Thermal & Power',
   mechanical: 'Mechanical & Shop',
   electrical: 'Electrical',
+  cnc: 'Haas VF-1',
 }
 
 export const DOMAIN_ORDER: ToolDomain[] = [
@@ -52,6 +58,7 @@ export const DOMAIN_ORDER: ToolDomain[] = [
   'thermal',
   'mechanical',
   'electrical',
+  'cnc',
 ]
 
 export interface ToolRegistryItem {
@@ -148,6 +155,21 @@ export const CUSTOM_TOOLS: ToolRegistryItem[] = [
     subtitle: 'Chamber volume exchanges & residual C/C₀',
     badge: 'PROCESS',
     keywords: ['purge', 'residence', 'tau', 'chamber', 'reactor', 'dilution', 'o2', 'oxygen', 'ppm', 'slpm', 'exchange', 'cstr'],
+  },
+  {
+    id: 'richardson',
+    kind: 'custom',
+    domain: 'fluid',
+    iconId: 'buoyancy',
+    name: 'Richardson Number (Mixed Convection)',
+    shortName: 'Richardson (Ri)',
+    subtitle: 'Ri = Gr/Re² from multi-gas streams of varying T & flow',
+    badge: 'PROCESS',
+    keywords: [
+      'richardson', 'ri', 'grashof', 'gr', 'reynolds', 'buoyancy', 'convection',
+      'mixed', 'natural', 'forced', 'adiabatic', 'mixing', 'gas', 'reactor', 'tube',
+      'h2', 'ar', 'ch4', 'n2', 'air', 'slpm', 'thermal',
+    ],
   },
   // Thermal & Power
   {
@@ -314,10 +336,102 @@ export const SIMPLE_TOOLS: ToolRegistryItem[] = [
   },
 ]
 
+export const CNC_TOOLS: ToolRegistryItem[] = [
+  {
+    id: 'cnc-facing',
+    kind: 'cnc',
+    domain: 'cnc',
+    iconId: 'slot',
+    name: 'Facing (G-Code)',
+    shortName: 'CNC Face',
+    subtitle: 'Haas VF-1 rectangular facing with Z passes & lead-in/out',
+    badge: 'CNC',
+    keywords: ['cnc', 'gcode', 'g-code', 'haas', 'vf1', 'facing', 'face', 'mill', 'nc'],
+  },
+  {
+    id: 'cnc-drilling',
+    kind: 'cnc',
+    domain: 'cnc',
+    iconId: 'grid',
+    name: 'Bolt Circle / Grid Drill',
+    shortName: 'CNC Drill',
+    subtitle: 'Haas VF-1 BCD & X/Y grid drilling (expanded G01 peck)',
+    badge: 'CNC',
+    keywords: ['cnc', 'gcode', 'haas', 'vf1', 'drill', 'peck', 'g81', 'g83', 'bcd', 'bolt circle', 'grid', 'hole'],
+  },
+  {
+    id: 'cnc-circle-pocket',
+    kind: 'cnc',
+    domain: 'cnc',
+    iconId: 'target',
+    name: 'Circular Pocket / Bore',
+    shortName: 'CNC Bore',
+    subtitle: 'Haas VF-1 helical ramp & spiral circular pocket + finish pass',
+    badge: 'CNC',
+    keywords: ['cnc', 'gcode', 'haas', 'vf1', 'pocket', 'bore', 'circular', 'helical', 'spiral', 'mill'],
+  },
+  {
+    id: 'cnc-oring-groove',
+    kind: 'cnc',
+    domain: 'cnc',
+    iconId: 'oring',
+    name: 'O-Ring Face Groove',
+    shortName: 'CNC O-Ring',
+    subtitle: 'Haas VF-1 circular O-ring face groove with AS568 quick-fill',
+    badge: 'CNC',
+    keywords: ['cnc', 'gcode', 'haas', 'vf1', 'oring', 'o-ring', 'groove', 'gland', 'face', 'as568'],
+  },
+  {
+    id: 'cnc-rect-pocket',
+    kind: 'cnc',
+    domain: 'cnc',
+    iconId: 'square',
+    name: 'Rect Pocket / Slot',
+    shortName: 'CNC Pocket',
+    subtitle: 'Haas VF-1 ramped rectangular pocket & linear slot + finish pass',
+    badge: 'CNC',
+    keywords: ['cnc', 'gcode', 'haas', 'vf1', 'pocket', 'rectangular', 'slot', 'ramp', 'mill'],
+  },
+  {
+    id: 'cnc-boss',
+    kind: 'cnc',
+    domain: 'cnc',
+    iconId: 'circle',
+    name: 'Circular Boss / OD',
+    shortName: 'CNC Boss',
+    subtitle: 'Haas VF-1 outside circular climb profile + finish pass',
+    badge: 'CNC',
+    keywords: ['cnc', 'gcode', 'haas', 'vf1', 'boss', 'od', 'profile', 'outside', 'flange', 'mill'],
+  },
+  {
+    id: 'cnc-complex-hole',
+    kind: 'cnc',
+    domain: 'cnc',
+    iconId: 'crosshair',
+    name: 'Complex / Stepped Hole',
+    shortName: 'Complex Hole',
+    subtitle: 'Haas VF-1 multi-tool stepped drill, peck drill & counterbore',
+    badge: 'CNC',
+    keywords: ['cnc', 'gcode', 'haas', 'vf1', 'complex', 'stepped', 'hole', 'counterbore', 'cbore', 'multi-tool', 'drill', 'peck'],
+  },
+  {
+    id: 'cnc-settings',
+    kind: 'cnc',
+    domain: 'cnc',
+    iconId: 'settings',
+    name: 'VF-1 Machine Settings',
+    shortName: 'VF-1 Setup',
+    subtitle: 'Max RPM (10k), max feed, travel envelope (20×16×20), WCS & Safe Z',
+    badge: 'CNC',
+    keywords: ['cnc', 'settings', 'haas', 'vf1', 'rpm', 'travel', 'feed', 'limit', 'wcs', 'g54', 'coolant'],
+  },
+]
+
 export const ALL_TOOLS: ToolRegistryItem[] = [
   ...CONVERTER_TOOLS,
   ...SIMPLE_TOOLS,
   ...CUSTOM_TOOLS,
+  ...CNC_TOOLS,
   ...REFERENCE_TOOLS,
 ]
 
